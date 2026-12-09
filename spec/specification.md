@@ -153,7 +153,12 @@ Each entry is a JSON object consisting of the following properties.
    DID Method Parameters](#didvh-did-method-parameters) section of this
    specification.
 4. The JSON object `state` contains the [[ref: DIDDoc]] for this version of the
-   DID.
+   DID. `state` is required in the first [[ref: log entry]] and optional in
+   later entries. When a later entry does not include `state`, the currently active [[ref: DIDDoc]] remains in effect for this version
+   of the DID. An entry that does not change the [[ref: DIDDoc]] can leave out
+   `state`, while still changing [[ref: parameters]]. When `state` is left
+   out, the property **MUST** be absent; a `state` of `{}` or `null` is not a
+   valid [[ref: DIDDoc]] and **MUST** cause the entry to fail verification.
 5. The JSON array `proof` contains one or more [[ref: Data Integrity]] proofs
    created for the entry, each signed by a key authorized to sign the entry,
    as defined in [Authorized Keys](#authorized-keys). The value of `proof`
@@ -349,8 +354,9 @@ here.
       present. In addition, where the [[ref: SCID]] of the DID is referenced
       in the parameters, the placeholder literal string `{SCID}` **MUST** be
       used in place of the to-be-calculated [[ref: SCID]].
-   4. The value of the `state` property **MUST** be the initial
-      [[ref: DIDDoc]] as defined in the previous step 3 of this process.
+   4. The `state` property **MUST** be included, and its value **MUST** be
+      the initial [[ref: DIDDoc]] as defined in the previous step 3 of this
+      process.
 
 5. **Update the preliminary DID Log Entry to the initial DID Log Entry**
    Use the preliminary [[ref: DID log entry]] to perform the consecutive
@@ -799,7 +805,8 @@ As noted in the [DID Log File](#the-did-log-file) section, [[ref: log entries]] 
 1. `versionId`
 2. `versionTime`
 3. `parameters`
-4. `state` -- the version's [[ref: DIDDoc]].
+4. `state` -- the version's [[ref: DIDDoc]], required in the first entry and
+   optional in later entries.
 5. `proof` -- a [[ref: Data Integrity]] proof for the [[ref: log entry]].
 
 For each entry:
@@ -856,7 +863,13 @@ For each entry:
    the `did` input. This also verifies that the keys that signed the entry's
    proofs are the keys bound into the [[ref: SCID]].
 6. Get the value of the [[ref: log entry]] property `state`, which is the
-   [[ref: DIDDoc]] for the version. Its top-level `id` **MUST** be exactly
+   [[ref: DIDDoc]] for the version. If the entry has no `state` property, the
+   currently active [[ref: DIDDoc]] remains the [[ref: DIDDoc]] for the
+   version, and the check below is not repeated for it. The first
+   [[ref: log entry]] **MUST** include `state`; otherwise, it fails
+   verification. A `state` that is present but is not a JSON object with a
+   top-level `id`, such as `{}` or `null`, fails verification. The top-level
+   `id` of `state` **MUST** be exactly
    `did:vh:` followed by the `scid` [[ref: parameter]] of the first entry.
    This check **MUST** apply to **every** entry's `state.id`, not just the
    first, and to every entry of any further copy retrieved with
@@ -878,7 +891,7 @@ For each entry:
    (Revoke)](#deactivate-revoke).
 9. As each [[ref: log entry]] is processed and verified, collect the
    following information about each version:
-   1. The [[ref: DIDDoc]].
+   1. The [[ref: DIDDoc]], from the entry's `state` or, if the entry has no `state`, the currently active [[ref: DIDDoc]].
    2. The `versionId` of the [[ref: DIDDoc]].
    3. The UTC `versionTime` of the [[ref: DIDDoc]].
    4. The active `nextKeyHashes` after the entry: the hashes of the keys
@@ -1025,7 +1038,8 @@ verify every copy in full. Instead, it **MUST**:
      reference copy's last entry with the copy's `versionId` for the same
      version number. If they match, the copy extends the reference copy.
      Verify only the copy's additional entries, starting from the state
-     reached at the reference copy's last entry. If they pass verification,
+     reached at the reference copy's last entry, including its
+     [[ref: DIDDoc]] for any additional entry that has no `state`. If they pass verification,
      the copy becomes the reference copy. If they fail, discard the copy. A
      late entry that is otherwise valid passes: the heartbeat was missed, and
      the DID is deactivated as defined in [Heartbeat](#heartbeat). A late
@@ -1110,6 +1124,10 @@ options](#didvh-resolution-options).
 If no [[ref: log entry]] matches, the [[ref: Resolver]] **MUST** return the
 `notFound` error.
 
+Every [[ref: log entry]] is a version of the DID, including one with no
+`state`. Selecting such a version returns the [[ref: DIDDoc]] that was currently active at that entry, with the `versionId` and `versionTime` of the
+selected entry in the DID Document Metadata.
+
 ::: note
 Selecting by version number is less safe than selecting by `versionId`. A
 `versionId` includes the [[ref: entry hash]], so it identifies the content of
@@ -1154,7 +1172,8 @@ where the items in the metadata are:
   [[spec:ISO8601]] timestamp: when, according to the
   [[ref: DID Controller]], the DID was created.
 - `updated` — The `versionTime` of the last valid [[ref: DID log entry]], as
-  an [[spec:ISO8601]] timestamp.
+  an [[spec:ISO8601]] timestamp, whether or not that entry changed the
+  [[ref: DIDDoc]].
 - `scid` — The [[ref: SCID]] of the DID.
 - `deactivated` — A boolean that is `true` if the DID has been deactivated,
   as defined in [Deactivate (Revoke)](#deactivate-revoke) and
@@ -1470,8 +1489,9 @@ existing [[ref: DID Log]] (`did.jsonl`), and distributes the result. The process
       and **MUST** be the time the entry will be retrieved by a
       [[ref: witness]] or [[ref: Resolver]], or before.
    3. The [[ref: parameters]] passed in as a JSON object.
-   4. Set the `state` JSON object to be the new version of the
-      [[ref: DIDDoc]].
+   4. If the [[ref: DIDDoc]] has changed, set the `state` JSON object to be
+      the new version of the [[ref: DIDDoc]]. If the [[ref: DIDDoc]] has not
+      changed, `state` **MAY** be left out, and the currently active [[ref: DIDDoc]] remains in effect.
 4. Calculate the new `versionId` of the new [[ref: DID Log Entry]], including
    incrementing the version number integer and using the process described in
    the [Entry Hash Generation and
@@ -1565,7 +1585,8 @@ another approach that a `did:vh` [[ref: DID Controller]] can use if the
 
 To deactivate a `did:vh` DID per the [[spec:DID-CORE]] specification, the
 [[ref: DID Controller]] **MUST** add to the [[ref: DID log entry]]
-[[ref: parameters]] the property name and value `"deactivated": true`. That
+[[ref: parameters]] the property name and value `"deactivated": true`. The
+deactivating entry can leave out `state`. That
 entry is the last [[ref: log entry]] of the DID: a [[ref: Resolver]] **MUST**
 treat any [[ref: log entry]] after it as failing verification. Once a DID is
 deactivated, a [[ref: Resolver]] **MUST NOT** return the [[ref: DIDDoc]] and
@@ -2030,8 +2051,8 @@ optional. Once set, it cannot be turned off or made longer, but it can be
 made shorter.
 
 A [[ref: DID Controller]] that sets a `heartbeat` **MUST** distribute a valid
-new [[ref: log entry]] with a `versionTime` before each heartbeat deadline. An entry that changes
-neither the [[ref: DIDDoc]] nor the [[ref: parameters]] is enough. An entry with a `versionTime` at the
+new [[ref: log entry]] with a `versionTime` before each heartbeat deadline. An entry that
+leaves out `state` and changes no [[ref: parameters]] is enough. An entry with a `versionTime` at the
 deadline is late. No allowance is made
 for clock differences, because the deadline and the `versionTime` both come
 from the [[ref: DID Controller]]. If
@@ -2311,6 +2332,11 @@ cryptographically "chained" together in a microledger. For the first
 [[ref: log entry]], the predecessor `versionId` is the SCID (itself a hash),
 while for all other entries it is the `versionId` property from the previous
 log entry.
+
+The `entryHash`, like the [[ref: Data Integrity]] proofs, is calculated
+across the [[ref: log entry]] as published. If the entry has no `state`
+property, the hash input has no `state` property: the currently active [[ref: DIDDoc]] **MUST NOT** be added to the entry before the
+hash is generated or verified, or before its proofs are verified.
 
 ##### Generate Entry Hash
 
