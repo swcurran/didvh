@@ -200,10 +200,10 @@ non-exhaustive; the normative verification criteria are defined in the
 3. **Wrong cryptosuite on log-entry proof.**
    `{"type":"DataIntegrityProof","cryptosuite":"ecdsa-jcs-2019","proofPurpose":"assertionMethod"}`
    — fails verification even if the signature is structurally valid, because
-   `parameters.method` with value `did:vh:1.0` permits only `eddsa-jcs-2022`
-   and `mldsa65-jcs-2024`. Likewise, a proof with
-   `"cryptosuite":"mldsa65-jcs-2024"` whose `verificationMethod` is an Ed25519
-   [[ref: multikey]] fails verification, because the cryptosuite does not
+   `parameters.method` with value `did:vh:1.0` permits only the cryptosuites
+   listed in the [parameters](#didvh-did-method-parameters). Likewise, a
+   proof with `"cryptosuite":"mldsa65-jcs-2024"` whose `verificationMethod`
+   identifies an Ed25519 key fails verification, because the cryptosuite does not
    match the key type.
 
 4. **`state.id` is not the DID.** The first entry has `parameters.scid:
@@ -261,8 +261,9 @@ non-exhaustive; the normative verification criteria are defined in the
     defined only for key types such as ML-DSA, whose `did:key` DIDs use the
     `u` (base64url) [[ref: multibase]] form, as in `did:key:u...#vm`.
 
-14. **Post-quantum proof dropped.** Entry N is signed by an Ed25519 key and
-    an ML-DSA-65 key. Entry N+1 has only an `eddsa-jcs-2022` proof, signed by
+14. **Post-quantum proof dropped.** Entry N has two proofs, one using
+    `eddsa-jcs-2022` and one using `mldsa65-jcs-2024`. Entry N+1 has only
+    an `eddsa-jcs-2022` proof, signed by
     an Ed25519 key whose hash is in the active `nextKeyHashes`. Entry N+1
     fails verification: once an entry has a post-quantum proof, every later
     entry has to have one.
@@ -821,7 +822,9 @@ For each entry:
 2. Every [[ref: Data Integrity]] proof in the entry **MUST** be valid and signed
    by an authorized key as defined in the [Authorized Keys](#authorized-keys)
    section of this specification, and with a `proofPurpose` set to
-   `assertionMethod`.
+   `assertionMethod`. If an earlier entry had a proof that uses a
+   post-quantum cryptosuite, the entry **MUST** also have one, as defined in
+   [Post-Quantum Proofs](#post-quantum-proofs).
    1. If no key is authorized for the entry — for example, after an entry
       that set `nextKeyHashes` to `[]` — the entry fails verification.
    2. If the [[ref: DID Controller]] has opted to use [[ref: witnesses]],
@@ -1449,6 +1452,9 @@ existing [[ref: DID Log]] (`did.jsonl`), and distributes the result. The process
    [[ref: DID log entry]], each using a different authorized key, as defined
    in the [Authorized Keys](#authorized-keys) section of this
    specification, and the `proofPurpose` set to `assertionMethod`.
+   If an earlier entry had a proof that uses a post-quantum cryptosuite, the
+   entry **MUST** have a proof that uses one, as defined in [Post-Quantum
+   Proofs](#post-quantum-proofs).
 7. Each key used in the previous step **MUST** be one whose hash is in the
    active `nextKeyHashes` before the entry. If the entry sets
    `nextKeyHashes`, the new list **MUST NOT** contain the hash of a
@@ -1831,30 +1837,48 @@ values.
         `0x12`) **only**. Any other algorithm **MUST** cause the entry to
         fail verification.
       - Permitted [[ref: Data Integrity]] cryptosuites for **both** log-entry
-        proofs **and** witness proofs: exactly the following two.
-        [[ref: Resolvers]] **MUST** support both. [[ref: Resolvers]] **MUST**
-        verify the proof's `cryptosuite` property; an absent, mismatched, or
+        proofs **and** witness proofs: exactly those in the following table.
+        [[ref: Resolvers]] **MUST** support each cryptosuite in the table
+        that is not marked as pending. [[ref: Resolvers]] **MUST** verify the
+        proof's `cryptosuite` property; an absent, mismatched, or
         non-conformant `cryptosuite` **MUST** cause the entry to fail
         verification. Verifying only `proofPurpose` is **insufficient**.
-        - `eddsa-jcs-2022` [[spec:di-eddsa-v1.0]], for Ed25519 keys. This is
-          not a post-quantum cryptosuite.
-        - `mldsa65-jcs-2024` [[spec:di-quantum-resistant]], for
-          [[ref: ML-DSA]]-65 keys. This is a post-quantum cryptosuite.
+
+        | Cryptosuite | Key type | Post-quantum |
+        | ----------- | -------- | ------------ |
+        | `eddsa-jcs-2022` [[spec:di-eddsa-v1.0]] | Ed25519 | No |
+        | `mldsa44-jcs-2024` [[spec:di-quantum-resistant]] | [[ref: ML-DSA]]-44 | Yes |
+        | `mldsa65-jcs-2024` [[spec:di-quantum-resistant]] | [[ref: ML-DSA]]-65 | Yes |
+        | `mldsa87-jcs-2024` (pending) | [[ref: ML-DSA]]-87 | Yes |
+
         - Keys that sign log-entry proofs and [[ref: witness]] proofs
-          **MUST** be Ed25519 or [[ref: ML-DSA]]-65 keys, identified in each
-          proof by a [[ref: did:key]] `verificationMethod`, as defined in
-          [Proof Verification Methods](#proof-verification-methods). A
-          proof's `cryptosuite` **MUST** be the one listed above for the type
+          **MUST** be of a key type in the table, identified in each proof by
+          a [[ref: did:key]] `verificationMethod`, as defined in [Proof
+          Verification Methods](#proof-verification-methods). A proof's
+          `cryptosuite` **MUST** be the one listed in the table for the type
           of its signing key; a proof whose `cryptosuite` does not match its
           key type **MUST** fail verification.
-        - Which key types a [[ref: DID Controller]] uses is up to the
-          [[ref: DID Controller]]. An entry can be signed with Ed25519 keys,
-          ML-DSA-65 keys, or both (see [Authorized Keys](#authorized-keys)),
-          and the type can change from one entry to the next, except that
-          once an entry has a post-quantum proof, every later entry **MUST**
-          have one, as defined in [Authorized Keys](#authorized-keys). See
-          [Post Quantum Attacks](#post-quantum-attacks) for how the choice
-          affects security.
+        - **Pending:** `mldsa87-jcs-2024` is reserved for use with
+          [[ref: ML-DSA]]-87 keys, but is not yet defined in
+          [[spec:di-quantum-resistant]]. Until it is defined there, and this
+          specification is updated to reference it, [[ref: DID Controllers]]
+          **MUST NOT** use it, and a proof that uses it **MUST** fail
+          verification.
+        - The "Post-quantum" column identifies the *post-quantum
+          cryptosuites*, used in the [Post-Quantum
+          Proofs](#post-quantum-proofs) rule and in the `nextKeyHashes`
+          [[ref: parameter]] below. A cryptosuite added to this table in a
+          later version of this specification will be identified as
+          post-quantum or not in the same way.
+        - Which permitted key types a [[ref: DID Controller]] uses is up to
+          the [[ref: DID Controller]]. An entry can be signed with keys of
+          one type or of several (see [Authorized Keys](#authorized-keys)),
+          and the types can change from one entry to the next, except that
+          once an entry has a proof that uses a post-quantum cryptosuite,
+          every later entry **MUST** have one, as defined in [Post-Quantum
+          Proofs](#post-quantum-proofs). See [Post Quantum
+          Attacks](#post-quantum-attacks) for how the choice affects
+          security.
 - `scid`: The [[ref: SCID]] value for the DID.
   - **MUST** appear in the first [[ref: log entry]].
   - **MUST NOT** appear in later [[ref: log entries]].
@@ -1975,7 +1999,8 @@ mechanisms:
   that version. This constrains the algorithms [[ref: DID Controllers]] can
   use and limits the verification requirements placed on [[ref: Resolvers]].
   For example, the `did:vh:1.0` version permits only one hash algorithm and
-  two [[ref: Data Integrity]] cryptosuites, one of them post-quantum, while
+  a small set of [[ref: Data Integrity]] cryptosuites, including
+  post-quantum ones, while
   future versions can change or expand this set.
 
 - **Response to cryptographic vulnerabilities:** If flaws are identified in a
@@ -2229,7 +2254,7 @@ The keys authorized to sign an entry are never listed in the
 `nextKeyHashes`, and each key is revealed only in the proofs it signs. An
 entry **MAY** have more than one proof, forming a [[ref: Data Integrity]]
 [proof set](https://www.w3.org/TR/vc-data-integrity/#proof-sets), such as one
-proof signed with an Ed25519 key and another signed with an ML-DSA-65 key.
+proof signed with an Ed25519 key and another signed with an [[ref: ML-DSA]] key.
 Each proof is separate, with its own key, and is verified on its own; this
 specification does not use composite signatures, in which a single
 signature combines two algorithms. A [[ref: DID Controller]] is not
@@ -2268,11 +2293,12 @@ verification. An entry that fails either check fails verification. If the
 active `nextKeyHashes` is `[]`, every signature fails the first check, so
 no entry can follow.
 
-**Post-quantum proofs.** Once an entry has a proof that uses a
-post-quantum cryptosuite, as identified in the
-[parameters](#didvh-did-method-parameters), every later entry **MUST** also
-have at least one proof that uses a post-quantum cryptosuite; otherwise, the entry **MUST** fail
-verification.
+##### Post-Quantum Proofs
+
+Once an entry has a proof that uses a post-quantum cryptosuite, as
+identified in the [parameters](#didvh-did-method-parameters), every later
+entry **MUST** also have at least one proof that uses a post-quantum
+cryptosuite; otherwise, the entry **MUST** fail verification.
 [[ref: Resolvers]] **MUST** track, while processing the log, whether an earlier
 entry had a post-quantum proof, as they track [[ref: used keys]]. As with
 the `method` version, a DID cannot go back: once a [[ref: DID Controller]]
@@ -2280,8 +2306,12 @@ signs an entry with a post-quantum key, it has to sign every later entry
 with at least one. To keep the DID updatable, the [[ref: DID Controller]]
 therefore keeps the hash of at least one post-quantum key in the active
 `nextKeyHashes`, since while the active list commits only to other keys, no
-valid next entry can be made. This rule applies to the proofs on
-[[ref: log entries]], not to [[ref: witness]] proofs. See [Post Quantum
+valid next entry can be made.
+
+This rule applies to the proofs on [[ref: log entries]], not to
+[[ref: witness]] proofs. It refers to cryptosuites by whether they are
+post-quantum, not by name, so that it continues to apply as cryptosuites are
+added to later versions of this specification. See [Post Quantum
 Attacks](#post-quantum-attacks) for why it is needed.
 
 ::: note
@@ -2298,7 +2328,7 @@ the start, and so can never be committed to in `nextKeyHashes`. Using the signin
 [[ref: SCID]] achieves this without listing them in the
 [[ref: parameters]]. Binding every signing key, rather than one, means that
 no proof can be added to or removed from the first entry, and that a first
-entry signed by several keys, such as an Ed25519 key and an ML-DSA-65 key, depends on all
+entry signed by several keys, such as an Ed25519 key and an ML-DSA key, depends on all
 of them. Later entries need no such binding: the keys that sign each one
 are fixed by the hashes in the active `nextKeyHashes`, which are covered
 by the chain of [[ref: entry hashes]].
@@ -2343,11 +2373,19 @@ Every proof **MUST** have a `verificationMethod`, which:
      [[ref: multibase]] prefix, as defined in [[spec:di-eddsa-v1.0]]. Such
      a [[ref: multikey]] begins `z6Mk`, and the `verificationMethod` is
      `did:key:z6Mk...#z6Mk...`.
+   - **[[ref: ML-DSA]]-44:** the `mldsa-44-pub` multicodec header (`0x9024`)
+     and the 1,312-byte public key, encoded as base64url with no padding and
+     the `u` [[ref: multibase]] prefix, as defined in
+     [[spec:di-quantum-resistant]]. Such a [[ref: multikey]] begins `ukC`,
+     and the `verificationMethod` is `did:key:ukC...#vm`.
    - **[[ref: ML-DSA]]-65:** the `mldsa-65-pub` multicodec header (`0x9124`)
      and the 1,952-byte public key, encoded as base64url with no padding and
      the `u` [[ref: multibase]] prefix, as defined in
      [[spec:di-quantum-resistant]]. Such a [[ref: multikey]] begins `ukS`,
      and the `verificationMethod` is `did:key:ukS...#vm`.
+   - **[[ref: ML-DSA]]-87 (pending):** the encoding will be as defined in
+     [[spec:di-quantum-resistant]] when the `mldsa87-jcs-2024` cryptosuite is
+     defined there.
 3. Is used by a [[ref: Resolver]] to obtain the public key used to verify
    the proof, by decoding the [[ref: multikey]] in the `did:key` DID, as
    defined by the [[ref: did:key]] specification. A [[ref: Resolver]]
@@ -2364,12 +2402,14 @@ keys by their hashes only: `nextKeyHashes` for the keys authorized to sign
 [[ref: log entries]], and the witness `id` values for [[ref: witnesses]].
 
 ::: note
-Post-quantum keys and signatures are large. An [[ref: ML-DSA]]-65 public key
-is 1,952 bytes, or about 2,600 characters as a [[ref: multikey]], and its
-signature is 3,309 bytes. An ML-DSA-65 proof therefore adds roughly 7 KB to
+Post-quantum keys and signatures are large. An [[ref: ML-DSA]]-44 public key
+is 1,312 bytes, or about 1,750 characters as a [[ref: multikey]], and an
+ML-DSA-65 public key 1,952 bytes, or about 2,600 characters. Their
+signatures are 2,420 bytes (ML-DSA-44) and 3,309 bytes (ML-DSA-65). An
+ML-DSA proof therefore adds roughly 5 KB (ML-DSA-44) or 7 KB (ML-DSA-65) to
 the [[ref: DID Log]] or the witness proofs file, compared with a few hundred
-bytes for an Ed25519 proof. [[ref: DID Controllers]] using ML-DSA-65 keys,
-and especially several proofs or [[ref: witnesses]] per entry, should expect
+bytes for an Ed25519 proof. [[ref: DID Controllers]] using ML-DSA keys, and
+especially several proofs or [[ref: witnesses]] per entry, should expect
 correspondingly larger files.
 :::
 
