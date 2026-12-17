@@ -444,6 +444,130 @@ advised to consult the [corresponding `did:webvh` Implementation Guide
 section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks),
 which applies equally to `did:vh`.
 
+### Entries Published Before a Post-Quantum Upgrade
+
+[Post Quantum Attacks](#post-quantum-attacks) describes why moving a DID to
+[[ref: ML-DSA]]-65 keys does not protect the entries published before the move.
+This section describes what that means for a DID that has moved, how
+[[ref: DID Controllers]], [[ref: Resolvers]] and their clients can reduce the
+risk with what this specification already defines, and how much larger a
+[[ref: DID Log]] becomes with post-quantum signatures. The questions are
+discussed in [issue
+9](https://github.com/decentralized-identity/didvh/issues/9) and [issue
+10](https://github.com/decentralized-identity/didvh/issues/10).
+
+#### How an Earlier Entry Is Forked
+
+Take a DID whose entries 1 to 3 are signed with Ed25519 keys, and whose entry
+4 and every later entry are signed with an ML-DSA-65 key. The proof on entry 3
+reveals the Ed25519 key that signed it. An attacker able to calculate that
+key's private key can keep entries 1 and 2 as published and sign a different
+entry 3, committing in its `nextKeyHashes` to keys of the attacker's own. The
+attacker can then extend that branch as far as it wants.
+
+Every entry of the attacker's branch passes verification. The key that signs
+the different entry 3 is the one committed in entry 2. The attacker's later
+entries can have post-quantum proofs, made with the attacker's own keys. A
+`versionTime` is asserted by whoever signs the entry, so it can be given an
+earlier date. The genuine upgrade in entry 4 is not part of the branch, so it
+does not protect it. What follows depends on what the [[ref: Resolver]] has to
+compare:
+
+- A [[ref: Resolver]] that has both copies fails with `logForked` for every
+  version of the DID, including the entries that the two branches share and
+  those signed with post-quantum keys. No entry that the
+  [[ref: DID Controller]] adds later repairs the DID (see [Forked
+  Logs](#forked-logs)).
+- A [[ref: Resolver]] that has only the attacker's copy, and no retained
+  `versionId` that the copy contradicts, resolves the DID to the attacker's
+  [[ref: DIDDoc]] without an error.
+
+The first entry is not exposed, because its content and its signing keys are
+bound into the [[ref: SCID]]. The entry that makes the move can be replaced
+directly only if the list active before it includes the hash of an Ed25519
+key.
+
+#### Reducing the Risk
+
+None of the following lets a [[ref: Resolver]] decide which of two valid
+branches is genuine. They reduce the number of exposed entries, or make it
+more likely that a forged branch is noticed.
+
+For [[ref: DID Controllers]]:
+
+- **Upgrade early.** A DID whose first entry has an ML-DSA-65 proof has no
+  exposed entries. For an existing DID, the sooner it moves, the fewer entries
+  are exposed, and the longer other parties have held copies of the genuine
+  log before an attack becomes possible.
+- **Commit only to post-quantum keys before the move.** If the entry before
+  the move sets a `nextKeyHashes` that lists only the hashes of ML-DSA-65
+  keys, no Ed25519 key can sign an alternative to the entry that makes the
+  move, and the entry before it is the last one exposed.
+- **Use post-quantum [[ref: witnesses]] from the upgrade on.** Their proofs
+  cannot be forged by an attacker that calculates Ed25519 private keys. Such a
+  proof also approves every earlier entry, through the chain of
+  [[ref: entry hashes]], so it is lasting evidence that the [[ref: witness]]
+  held the genuine branch. It does not stop a fork that begins before those
+  [[ref: witnesses]] were listed: the attacker's branch does not list them, so
+  a [[ref: Resolver]] does not look for their proofs. A [[ref: Resolver]] also
+  does not weigh witness proofs when two copies diverge. The evidence is for a
+  party that knows the [[ref: witnesses]]' keys from another source, such as a
+  trust registry.
+- **List those [[ref: witnesses]] one entry earlier, if others are already
+  active.** A `witness` list that replaces an active one takes effect only
+  after the entry that sets it. For post-quantum [[ref: witnesses]] to approve
+  the entry that makes the move, the entry before it has to list them.
+- **Give [[ref: watchers]] the log before an attack is possible.** A
+  [[ref: watcher]] keeps the first copy it receives and accepts only copies
+  that extend it, so one that holds the genuine log refuses the attacker's
+  branch. One that receives the attacker's branch first keeps that instead.
+
+For [[ref: Resolvers]] and their clients:
+
+- **Compare copies** of a DID that has entries with no post-quantum proof
+  after its first entry. The `extraWatchers` option is the stronger check: the
+  attacker's branch can list [[ref: watchers]] of the attacker's own, and
+  `checkWatchers` asks only those listed in the log.
+- **Retain the latest `versionId`** seen for the DID. It shows a fork that
+  begins at or before that version, without a second copy of the log. It does
+  not show one that begins later.
+- **Refer to a version by its `versionId`**, not its version number. A
+  `versionId` identifies one entry of one branch, so it is not found in the
+  other.
+
+#### Log Size With Post-Quantum Signatures
+
+The following table shows how large each entry is when every entry is signed
+with a new key, and how many such entries fit in the 5 MiB response size cap
+recommended in [Retrieving DID Log
+Resources](#retrieving-did-log-resources). This version of the specification
+permits Ed25519 and ML-DSA-65 keys. ML-DSA-44 and ML-DSA-87 are shown for
+comparison.
+
+| Signing key | Public key, bytes | Signature, bytes | Log entry, bytes | Entries in 5 MiB |
+|---|---|---|---|---|
+| Ed25519 | 32 | 64 | 672 | 7,794 |
+| ML-DSA-44 | 1,312 | 2,420 | 5,472 | 958 |
+| ML-DSA-65 | 1,952 | 3,309 | 7,511 | 698 |
+| ML-DSA-87 | 2,592 | 4,627 | 10,122 | 517 |
+
+**Method.** All the sizes are measured. A prototype made a log for each row,
+one entry at a time, until the next entry would have passed 5 MiB (5,242,880
+bytes), and then verified every signature in it. Each entry has one proof with
+a `created` property, a `nextKeyHashes` with one hash, and the smallest
+[[ref: DIDDoc]] possible (`@context` and `id`). A larger [[ref: DIDDoc]], a
+second proof or a longer `nextKeyHashes` adds to every entry that has it, so
+the sizes are minimums and the counts are maximums. The entry size is that of entry 500,
+with its newline character. It varies by a few bytes with the number of digits
+in the version number and the length of a [[ref: base58btc]] signature.
+
+A new key on every entry is recommended for Ed25519 keys and is not needed for
+post-quantum keys. A [[ref: DID Controller]] that signs many entries with one
+ML-DSA-65 key, omits `nextKeyHashes`, and identifies the key by its
+`verificationHash` after its first proof (see [Proof Verification
+Methods](#proof-verification-methods)) has entries of 4,871 bytes, of which
+1,075 fit in 5 MiB.
+
 ### Implementation Hygiene
 
 The following practices are not unique to `did:vh` but represent recurring
