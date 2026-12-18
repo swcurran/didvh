@@ -1865,7 +1865,10 @@ values.
     set a new `nextKeyHashes`, so that the key revealed in its proof cannot
     sign a later entry. A quantum computer is expected to be able to
     calculate the private key of such a key, such as an Ed25519 key, from
-    its public key; a post-quantum key can safely sign many entries. The
+    its public key; a post-quantum key is not exposed to that attack, and
+    can sign many entries. A key that keeps signing remains exposed to the
+    theft of its private key, as described in [Residual
+    Risks](#residual-risks). The
     cryptosuites permitted by `did:vh:1.0` are not post-quantum, so under
     `did:vh:1.0` every entry **SHOULD** set a new `nextKeyHashes`. See [Post
     Quantum Attacks](#post-quantum-attacks).
@@ -2365,7 +2368,7 @@ defined in [The `witness` Parameter](#the-witness-parameter).
 **Why `verificationHash`.** Post-quantum public keys are large — an ML-DSA-44
 public key is 1,312 bytes, or about 1,750 characters as a [[ref: multikey]] —
 and, unlike a key that can be broken by a quantum computer, a post-quantum
-key can safely sign many entries while its hash remains in the active
+key is not exposed to that attack, and can sign many entries while its hash remains in the active
 `nextKeyHashes`. Repeating such a key in the proof of every entry it signs
 would add significant size to the [[ref: DID Log]]. With
 `verificationHash`, the key appears in the log once, in the first proof it
@@ -2435,8 +2438,11 @@ possible future authorization key.
       hash size.
    3. `<hash algorithm>` is the hash algorithm used by the
       [[ref: DID Controller]]. The hash algorithm **MUST** be one listed in the
-      [parameters](#didvh-did-method-parameters) defined by the version of the
-      `did:vh` specification being used by the [[ref: DID Controller]].
+      [parameters](#didvh-did-method-parameters) for the version of this
+      specification in effect for the [[ref: log entry]] that sets the
+      `nextKeyHashes`. The [[ref: multihash]] identifies the algorithm, so a
+      list remains usable after a later entry changes the version, even if
+      the new version no longer lists that algorithm.
    4. `base58btc` is an implementation of the [[ref: base58btc]] function.
       Its output is the plain base58btc encoding of its input, without a
       [[ref: multibase]] prefix.
@@ -2462,12 +2468,14 @@ When processing a [[ref: DID log entry]], a `did:vh` [[ref: Resolver]]
    [[ref: parameters]].
 2. For an entry other than the first, for each key that signed one of the
    entry's proofs, calculate the hash of the key's [[ref: multikey]], as
-   defined in step 3 above, using a hash algorithm listed in the
-   [parameters](#didvh-did-method-parameters) for the version of this
-   specification in effect, and confirm that the hash is in the active
+   defined in step 3 above, using the hash algorithm identified by the
+   [[ref: multihash]] of each hash it is compared with, and confirm that the hash is in the active
    `nextKeyHashes` before the entry.
-3. If the entry sets `nextKeyHashes`, confirm that no hash in it is the hash
-   of a [[ref: used key]], including the keys that signed the entry.
+3. If the entry sets `nextKeyHashes`, confirm that each hash in it uses a
+   hash algorithm listed in the [parameters](#didvh-did-method-parameters)
+   for the version of this specification in effect for the entry, and that
+   no hash in it is the hash of a [[ref: used key]], including the keys that
+   signed the entry.
 
 If any of these checks fails, the entry fails verification.
 

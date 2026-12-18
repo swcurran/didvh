@@ -251,12 +251,15 @@ Residual risks include:
     the verifiability of the DID.
 - Compromise of [[ref: DID Controller]] private keys.
   - [Committed next keys](#next-key-hash-generation-and-verification)
-    limit this risk: a compromised key can sign entries only until the
+    limit this risk: a key committed in `nextKeyHashes` but not yet used is
+    not revealed, and a key that has signed can sign again only until the
     [[ref: DID Controller]] sets a new `nextKeyHashes` that does not list
-    it, after which it can never sign again, and a key committed in
-    `nextKeyHashes` but not yet used is not revealed. Setting a new
+    it. While a key that has signed remains authorized, an attacker that
+    steals its private key can sign an entry that sets a `nextKeyHashes` of
+    the attacker's own, and so take control of the DID. Setting a new
     `nextKeyHashes` in every entry leaves a key that has signed an entry
-    with no further use.
+    with no further use, so that the theft of its private key does not put
+    the DID at risk.
   - Other good security practices also help, such as using hardware security
     modules (HSMs) or secure enclaves for key storage, enforcing strong access
     controls, maintaining secure backups of critical keys, and performing
@@ -374,9 +377,12 @@ with such a key, as this specification recommends:
 A [[ref: DID Controller]] that omits `nextKeyHashes` from an entry signed
 with such a key leaves the revealed key authorized to sign the next entry,
 so an attacker that calculates its private key could extend the genuine
-[[ref: DID Log]]. A post-quantum key can safely sign many entries, which is
-why this specification recommends a new `nextKeyHashes` only for entries
-that have no post-quantum proof.
+[[ref: DID Log]]. A post-quantum key is not exposed to this attack, so it
+can sign many entries, which is why this specification recommends a new
+`nextKeyHashes` only for entries that have no post-quantum proof. This
+addresses only the quantum attack: while a key that has signed remains
+authorized, theft of its private key still lets an attacker take control
+of the DID, as described in [Residual Risks](#residual-risks).
 
 Committing to the next keys is especially valuable for `did:vh`, for the reason
 given under [No Authoritative Location](#no-authoritative-location). Some
