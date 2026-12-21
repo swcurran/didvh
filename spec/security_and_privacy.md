@@ -155,9 +155,11 @@ The following classes of attack apply to all DID operations:
     oversized log before processing begins, but cannot itself be relied on;
     the presence of HTTP range request support (`Accept-Ranges: bytes`) is a
     useful signal that a server is serving a static resource rather than
-    generated content. A [[ref: Resolver]] that accepts logs passed directly
-    is advised to apply an equivalent size limit to `didLog` and
-    `didWitness` values. Resolvers are also advised to apply rate limits to
+    generated content. The size limits in [The DID Log File](#the-did-log-file)
+    allow for post-quantum proofs, and apply to `didLog` and `didWitness`
+    values as well as to retrieved files. For a compressed response, the cap
+    applies to the decompressed size, so that a small response cannot expand
+    without limit (a "decompression bomb"). Resolvers are also advised to apply rate limits to
     resolution requests, particularly for previously-unseen DIDs, and
     concurrency limits on simultaneous resolution operations.
 

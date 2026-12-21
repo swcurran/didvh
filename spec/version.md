@@ -59,6 +59,11 @@ specification.
     Proofs](#post-quantum-proofs), [Proof Verification
     Methods](#proof-verification-methods) and [Post Quantum
     Attacks](#post-quantum-attacks).
+  - Requires [[ref: Resolvers]] to accept a [[ref: DID Log]] of up to 20 MiB
+    and a witness proofs file of up to 1 MiB, measured before compression, in
+    place of a recommended 5 MiB cap, to allow for post-quantum proofs.
+    [[ref: DID Controllers]] keep within these sizes, and serve the files with
+    HTTP compression. See [The DID Log File](#the-did-log-file).
   - Returns `ttl` and the `witness` `threshold` as integers in the DID
     Document Metadata, as now permitted by DID Resolution.
   - Makes retaining a `versionId` from an earlier resolution optional for a

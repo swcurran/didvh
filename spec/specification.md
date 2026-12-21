@@ -178,6 +178,31 @@ and **MUST** be named `did-witness.json` when stored at a location named by a
 **MUST** be published and retrieved as described in [Publishing and Retrieving
 DID Log Resources](#publishing-and-retrieving-did-log-resources).
 
+**Size limits.** A [[ref: DID Log]] can grow large, especially when it has
+post-quantum proofs. So that a DID that one [[ref: Resolver]] can resolve is not
+refused by another because of the size of its files:
+
+- A [[ref: Resolver]] **MUST** accept a [[ref: DID Log]] of up to 20 MiB, and a
+  witness proofs file of up to 1 MiB, however it gets them, including when they
+  are passed directly. It **MAY** accept larger files. Sizes are those of the
+  files as published, before any compression for transfer is applied.
+- A [[ref: Resolver]] that refuses a file because it is larger than it accepts
+  **MUST** fail resolution with the `featureNotSupported` error.
+- A [[ref: DID Controller]] **SHOULD NOT** publish or distribute a
+  [[ref: DID Log]] larger than 20 MiB, or a witness proofs file larger than
+  1 MiB.
+
+::: note
+**Keeping a DID Log small.** An entry with an [[ref: ML-DSA]] proof is typically
+4 to 7 KB, plus the size of the [[ref: DIDDoc]] when the entry includes one, so a
+[[ref: DID Log]] has room for some thousands of entries. A
+[[ref: DID Controller]] can keep its [[ref: DID Log]] well within the limits by
+leaving out `state` when the [[ref: DIDDoc]] has not changed, and by identifying a
+revealed key by its `verificationHash`. The witness proofs file stays small if
+older proofs are removed, as described in [The Witness Proofs
+File](#the-witness-proofs-file).
+:::
+
 A more comprehensive description of how to create and update a
 [[ref: DID log entry]] is given in steps 4 - 6 of the [create
 DID](#create-register) section.
@@ -1281,9 +1306,10 @@ registered there.
 - `featureNotSupported` — The [[ref: Resolver]] declined to retrieve from a
   `srcLog` or `srcWitness` reference, does not support the scheme of such a
   reference, does not support `versionNumber`, `checkWatchers`,
-  `extraWatchers`, `minCopies` or `includeDidLog`, or does not support the version of this
+  `extraWatchers`, `minCopies` or `includeDidLog`, does not support the version of this
   specification named in a `method` [[ref: parameter]] of the
-  [[ref: DID Log]].
+  [[ref: DID Log]], or does not accept a [[ref: DID Log]] or witness proofs
+  file of its size.
 - `logForked` — Two copies of the [[ref: DID Log]] both pass verification but
   diverge, as defined in [Comparing Copies of a DID
   Log](#comparing-copies-of-a-did-log). The `problemDetails` **MUST** include
@@ -3002,6 +3028,10 @@ that retrieves the files itself before passing them directly.
 4. A [[ref: DID Controller]] that serves [[ref: DID Log]] resources through
    intermediaries such as CDN caches or load balancers **MUST** ensure that
    those intermediaries do not serve stale or altered resources.
+5. The [[ref: DID Log]] and the witness proofs file **SHOULD** be served with
+   HTTP compression ([[spec:rfc9110]] `Content-Encoding`, such as `gzip`) to
+   clients that accept it. Compression roughly halves the size of a
+   [[ref: DID Log]] with post-quantum proofs.
 
 #### Retrieving DID Log Resources
 
@@ -3033,12 +3063,15 @@ Locations](#web-locations):
 6. **No localhost in production.** Not issue requests to `localhost`,
    `127.0.0.0/8`, `::1`, or names resolving to them, except through a testing
    opt-in that is off by default, or for a loopback reference.
-7. **Response size cap.** Enforce a maximum body size for both the
-   [[ref: DID Log]] and the witness proofs file, terminating the transfer if
-   it is exceeded regardless of any declared `Content-Length`. The
-   `Content-Length` header **SHOULD** be checked before the body is read, and
-   its absence treated as grounds for a stricter cap or for rejection. A cap
-   of 5 MiB is **RECOMMENDED** as a default.
+7. **Response size cap.** Enforce a maximum size for both the
+   [[ref: DID Log]] and the witness proofs file, no smaller than the sizes in
+   [Size limits](#the-did-log-file), terminating the transfer if it is
+   exceeded regardless of any declared `Content-Length`. If the response is
+   compressed, the cap applies to the decompressed size, and decompression
+   **MUST** stop as soon as it is exceeded. The `Content-Length` header
+   **SHOULD** be checked before the body is read, bearing in mind that it
+   gives the compressed size of a compressed response, and its absence
+   treated as grounds for a stricter check of the size as the body is read.
 8. **Operation timeout.** Enforce a wall-clock timeout on the complete
    fetch-and-verify operation for a single resolution. A timeout of 30
    seconds is **RECOMMENDED** as a default.
