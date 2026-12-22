@@ -47,9 +47,8 @@ is the authentic history of the DID, wherever it came from.
   the DID.
 - A compact [[ref: DID Log]], even with large post-quantum keys: keys that
   can sign updates and [[ref: witness]] keys are identified in the
-  [[ref: parameters]] by their hashes rather than listed in full, and a key
-  that signs many updates is published in full only in the first proof it
-  signs, with later proofs referring to it by its hash.
+  [[ref: parameters]] by their hashes rather than listed in full, and a
+  public key is published in full only in the proofs it signs.
 - An optional mechanism for having collaborating [[ref: witnesses]] approve
   updates to the DID by a [[ref: DID Controller]] before they are distributed.
 - Support for cryptographic agility through versioned specification upgrades,

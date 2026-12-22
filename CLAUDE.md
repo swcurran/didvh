@@ -12,21 +12,27 @@ location) and verified the same way.
 Local, machine-specific notes (clone paths, remotes) belong in `CLAUDE.local.md`, which
 is git-ignored. Keep this file relevant to anyone working on the DIF repo.
 
-**Current state:** the Spec-Up template has been replaced. `spec/` (standalone did:vh,
-v0.1 Editors Draft) is written, reviewed, and renders to `next/`; the watcher API is in
-`watcherOpenAPI/`. `spec-vhlog/` is not started.
+**Current state:** `spec/` (standalone did:vh, v0.1 Editors Draft, `method` value
+`did:vh:1.0`) is written, reviewed, and renders to `next/`; the watcher API is in
+`watcherOpenAPI/`. Open PRs, stacked in this order: #13 `standalone` (key authorization
+by `nextKeyHashes` only), then #16 `add-pqc` (ML-DSA cryptosuites), #15 `heartbeat`, and
+#17 `no-state` (on `heartbeat`; `state` optional after the first entry). Each mirrors a
+did:webvh v2.0 PR (#316, #319, #318, #320).
 
-## Two Specs in One Repo
+## Related Specifications
 
-| Folder | What it is | Based on |
-| ------ | ---------- | -------- |
-| `spec/` | **Standalone did:vh** — a self-contained DID method spec. | The did:webvh Editor's Draft ([`decentralized-identity/didwebvh`](https://github.com/decentralized-identity/didwebvh) `spec/`, branch `main`) with the "web" aspect removed. |
-| `spec-vhlog/` | **did:vh as a VH Log specialisation** — the same method, defining only the DID-specific parts and referencing VH Log for the rest. | The VH Log spec ([`decentralized-identity/vhlog`](https://github.com/decentralized-identity/vhlog), currently being moved there from [`swcurran/VH-Log`](https://github.com/swcurran/VH-Log)), starting from the pre-DIF did:vh draft. |
+This repo has one spec, `spec/`. Two others define the same rules and have to be kept
+in step with it:
 
-The two specs define the **same** DID method and must stay behaviourally equivalent: a
-log valid under one is valid under the other. They should differ only in whether
-material is stated inline (`spec/`) or by reference to VH Log (`spec-vhlog/`). When
-changing one, check whether the other needs the matching change.
+| Spec | Repo | Relationship |
+| ---- | ---- | ------------ |
+| did:webvh | [`decentralized-identity/didwebvh`](https://github.com/decentralized-identity/didwebvh) `spec/` (v2.0 Editors Draft) | `spec/` is derived from it, with the "web" aspect removed. Shared material (log entries, SCID, entry hashes, key authorization, proofs, witnesses, watchers, security considerations) uses the same wording and the same RFC 2119 keywords. |
+| VH Log | [`decentralized-identity/vhlog`](https://github.com/decentralized-identity/vhlog) `spec/` | The generalised log that did:webvh and did:vh are expected to become extensions of. VH Log uses its own terms (Log Controller, Log Verifier, `state` object, `specVersion`, extension). |
+| did:vh on VH Log | `vhlog` repo, `examples/didvh/` | The same DID method written as a short VH Log extension that defines only the DID-specific parts. A `did:vh` DID, its DID Log and the result of resolving it have to be the same under `spec/` and `examples/didvh/`. |
+
+When changing shared rules in `spec/`, make the matching change in did:webvh v2.0 and
+VH Log, and check whether `examples/didvh/` restates the rule. Point out any place where
+the specs have to differ.
 
 ### `spec/` — did:webvh minus "web"
 
@@ -46,64 +52,41 @@ exists because the DID contains a web location:
   (left to the DID Controller; not mentioned in the spec).
 - `method` parameter values become `did:vh:<version>`; file names stay `did.jsonl` /
   `did-witness.json`.
+- did:webvh's v1.0 history and upgrade rules: did:vh has no earlier version, so it
+  mentions `updateKeys` only when comparing itself with did:webvh v1.0.
 - Security/privacy considerations tied to DNS, domains, or HTTPS hosting (rewrite for
   location-independent sourcing; keep transport rules that apply to web locations).
 
 Everything else from did:webvh (log entry structure, SCID, entry hashing, parameters,
-pre-rotation, witnesses, watchers, cryptographic agility) is kept inline, adjusted for
-`did:vh`. The DID-specific sections (resolution options, `src`, sourcing, peer-to-peer
-updates, error names) come from the pre-DIF did:vh draft.
+key authorization, witnesses, watchers, cryptographic agility) is kept inline, adjusted
+for `did:vh`. The DID-specific sections (resolution options, `src`, sourcing,
+peer-to-peer updates, error names) come from the pre-DIF did:vh draft.
 
-To keep `spec/` equivalent to `spec-vhlog/`, VH Log behaviour that did:webvh lacks is
-written out inline in `spec/`: whole-second `versionTime`; the deactivating entry is the
+VH Log behaviour that did:webvh lacks is written out inline in `spec/`, so that `spec/`
+stays equivalent to VH Log: whole-second `versionTime`; the deactivating entry is the
 last entry; controllers distribute only extending logs; witnesses approve at most one
-child of an entry; no conflicting proofs in the witness file; "Comparing Copies of a DID
-Log" (`checkWatchers`/`extraWatchers`/`minCopies`, `copies`/`warnings`); "Selecting a
-Version"; and "Publishing and Retrieving DID Log Resources" (transport/SSRF rules, moved
-out of the now non-normative Security Considerations). When VH Log changes any of these,
-update `spec/` to match.
+child of an entry; no conflicting proofs in the witness file; "Results of Processing the
+Log"; "Comparing Copies of a DID Log" (`checkWatchers`/`extraWatchers`/`minCopies`,
+`copies`/`warnings`); "Selecting a Version"; "Forked Logs"; and "Publishing and
+Retrieving DID Log Resources" (transport/SSRF rules, moved out of the now non-normative
+Security Considerations).
 
-Neither spec defines DID URL path handling or `#files`/`#whois` services (the pre-DIF
-draft has none either). The watcher notification uses did:webvh's `POST /log?did=`
-(matching the did:webvh watcher OpenAPI), where VH Log uses `?id=` — to be reconciled.
+Neither spec defines DID URL path handling or `#files`/`#whois` services. The watcher
+notification uses did:webvh's `POST /log?did=` (matching the did:webvh watcher OpenAPI),
+where VH Log uses `?id=` — an open `::: issue` in VH Log ("Name of the identifier query
+parameter").
 
 The watcher API is defined in `watcherOpenAPI/watcher-v1.0.0.yml`, derived from
 did:webvh's file of the same name and adapted for did:vh (`POST /log` with a `src` DID URL
 or the log as the body; `POST /witness`; the witness file as an array). Keep it in step
 with "Watcher HTTP API Operations" in `spec/specification.md`.
 
-### `spec-vhlog/` — did:vh on VH Log
-
-Start from the pre-DIF did:vh draft, which is already written as a VH Log
-specialisation. Update it to:
-
-- link to VH Log at its DIF home (presumably `https://identity.foundation/vhlog/`)
-  rather than `swcurran.github.io/VH-Log`;
-- link to this repo's DIF home rather than `swcurran/didvh`;
-- describe its relationship to `spec/` (the standalone version of the same method);
-- bring it up to date with `spec/`, which changed a lot during review. The pre-DIF draft
-  still has the old design: a `src` resolution option naming a directory, `.well-known`,
-  integer-as-string metadata, "terminate resolution". Take the current behaviour from
-  Design Decisions below and from `spec/`, and handle the VH Log items in "Port to VH
-  Log" (Open TODOs) at the same time.
-
-Prior art for "a DID method on VH Log": did:webvh's experimental `spec-exp/` (branch
-`exp-wvh-on-vhlog`).
-
 ## Repo Setup
 
 Tooling (Spec-Up 0.11.6, `render.mjs`/`edit.mjs`/`spec-refs.mjs`, `.npmrc`, the
 `main`-branch render workflow, `LICENSE.md`) came from the pre-DIF did:vh repo.
 `.gitignore` must keep `CLAUDE.local.md` and `.claude/settings.local.json` ignored.
-
-When `spec-vhlog/` is added:
-
-- `specs.json`: add a second entry for `./spec-vhlog` with its own `output_path`
-  (proposal: `./vhlog`, following did:webvh's `./experimental` pattern — to be
-  confirmed) and its own `spec_refs`.
-- `index.html`: keep redirecting to the `spec/` render; add a link to the `spec-vhlog/`
-  render.
-- `README.md`: update the layout and the "Relationship" section for the two specs.
+`specs.json` has one spec (`./spec`, output `./next`); `index.html` redirects to it.
 
 ## Notes for Claude
 
@@ -114,16 +97,15 @@ When `spec-vhlog/` is added:
 - **Don't split `[[ref: ...]]` / `[[spec: ...]]` across lines** — Spec-Up resolves only
   the first line's text (e.g. `[[ref: log` + newline + `entries]]` becomes "log").
 - **Rendered output** folders are git-ignored: don't edit or commit them.
-- **Check after edits:** `npm run render`, confirm every `href="#..."` in each rendered
-  `index.html` has a matching `id`, and that every VH Log anchor used in `spec-vhlog/`
-  exists in the rendered VH Log spec. Spec-Up derives anchors from heading text, so a
-  renamed heading breaks inbound links — check VH Log's and did:webvh's links into this
-  repo before renaming.
+- **Check after edits:** `npm run render`, and confirm every `href="#..."` in the
+  rendered `next/index.html` has a matching `id`. Spec-Up derives anchors from heading
+  text, so a renamed heading breaks inbound links — check the links into this repo from
+  did:webvh, VH Log and `examples/didvh/` before renaming.
 
 ## Design Decisions (open to revision)
 
-These apply to both specs. Some come from the pre-DIF draft; the rest were decided in
-the review of `spec/` (November 2026).
+Some come from the pre-DIF draft; the rest were decided in the review of `spec/`
+(November–December 2026).
 
 - DID is `did:vh:<SCID>` only; the spec version is in the `method` parameter
   (`did:vh:1.0`), not the DID.
@@ -155,23 +137,35 @@ the review of `spec/` (November 2026).
   normative rule lives in Update (Rotate) → Applying Peer-to-Peer Updates.
 - No `portable` parameter, no parallel did:web, and no DID URL path handling or
   `#files`/`#whois` services — those are left to the DID Controller and not mentioned.
-- **Required next-key commitment** (November 2026, revised December 2026). No
-  `updateKeys` at all. The keys that sign the first entry are bound into the SCID: the
-  `versionId` input to the SCID hash is the *signing key string* — the multikeys of all
-  first-entry proof keys, sorted by code point, joined with single spaces (the proof is
-  outside the SCID/entry-hash input, so without the binding anyone could re-sign entry 1).
-  The first entry has exactly one proof per bound key, all valid. Log-entry proof
-  `verificationMethod` is `did:key:<mk>#<mk>`. `nextKeyHashes` (name kept from did:webvh;
-  briefly `prerotationHashes`) is required in every entry, never inherited. Each later
-  entry is signed by a key whose hash is in the previous entry's `nextKeyHashes` and that
-  is not a *used key* (a first-entry signing key, or a key that signed an earlier entry) —
-  resolvers keep that set. A hash may repeat across entries (e.g. a committed key not yet used; recovery keys may become a separate concept, so the specs avoid them as examples).
-  `nextKeyHashes: []` stops updates (in did:webvh v1.0 it turned the commitment off).
-  Multiple proofs on later entries are not yet defined. Same as the did:webvh v2.0 draft.
+- **Key authorization** (same as did:webvh v2.0 and VH Log). No `updateKeys`.
+  - The keys that sign the first entry are bound into the SCID. The `versionId` input to
+    the SCID hash is the *signing key string*: the multikeys of all first-entry proof
+    keys, sorted by code point, joined with single spaces. The first entry has exactly
+    one proof per bound key, all valid.
+  - `nextKeyHashes` is required in the first entry and carries forward when a later entry
+    omits it. A key whose hash is in the active list can sign any number of entries.
+  - A *used key* is one that has signed an entry. Its hash can never be listed in a later
+    `nextKeyHashes`, including the one in the entry it signs. Extra values in the list
+    are hashes of other keys or of random values, and each must be a valid hash.
+  - `nextKeyHashes: []` stops updates (in did:webvh v1.0 it turned the commitment off).
+    Its meaning, and deactivation, are open in did:webvh issue #330.
+  - An entry without a post-quantum proof SHOULD set a new list.
+- **Proofs.** `proof` MUST be an array, even with one proof. Data Integrity allows a
+  single object as well, so this narrows DI without contradicting it. An entry can have
+  several proofs, each from a distinct authorized key, and every signing key becomes
+  used. `verificationMethod` is exactly the did:key verification method for the key
+  type: `did:key:<mk>#<mk>` for Ed25519, and `did:key:<mk>#vm` for ML-DSA (did:key PR
+  #78). Witness `id`s are key hashes, calculated as for `nextKeyHashes`. The
+  `verificationHash` short form was removed in December 2026: an implementer measured
+  under 1% savings once the log is gzipped.
+- **Post-quantum** (#16 `add-pqc`): `mldsa44-jcs-2024` and `mldsa65-jcs-2024`, with
+  `mldsa87-jcs-2024` listed as pending (MUST NOT use, MUST reject) until W3C
+  vc-di-quantum-resistant defines it. Once an entry has a post-quantum proof, every later
+  entry needs one. Don't say "hybrid": say "more than one proof" or "proof set".
 - **Terminology**: the audience is general developers, not KERI developers. State the
-  mechanism plainly ("commits to the hashes of the keys that can sign the next entry";
-  "a key can sign only one entry"). Use "key pre-rotation" only in its definition, the
-  abstract, the post-quantum security text, and the Next Key Hash section intro.
+  mechanism plainly ("commits to the hashes of the keys that can sign later entries").
+  Use "key pre-rotation" only in its definition, the abstract, the post-quantum security
+  text, and the Next Key Hash section intro.
 - Error names follow did:webvh's camelCase style — still to be aligned with DID
   Resolution's current `INVALID_DID`-style names.
 
@@ -181,44 +175,34 @@ the review of `spec/` (November 2026).
   "Related DID Methods" overview section covering did:scid and did:cel.
 - Explore `src` naming a DID method that stores the log (as did:scid allows), and other
   storage options (DID-Linked Resources, content-addressed storage, registries).
-- The `eddsa-jcs-prerotation-2026` cryptosuite (VH Log planned item 2) — not yet in
-  `spec/`; the required next-key commitment via `nextKeyHashes` is.
-- Move material shared with did:webvh (resolution metadata, witness `did:key` rules) into
-  VH Log so `spec-vhlog/` references VH Log rather than did:webvh.
 - Review the error names and the `copies`/`warnings` placement in didResolutionMetadata.
-- **Raise on did:webvh** (fixed in `spec/` Authorized Keys, `updateKeys` parameter,
-  Deactivate, and invalid-entry example 8): did:webvh only implies that no entry may
-  follow `updateKeys: []`. It doesn't say so outright, and it never defines when
-  pre-rotation is "active" for an entry. An implementation that treats an entry setting
-  `nextKeyHashes` for the first time as pre-rotation-active (signed by its own
-  `updateKeys`) lets anyone re-open a DID whose `updateKeys` is `[]`, a takeover. did:vh
-  now states: pre-rotation is active for an entry only if the `nextKeyHashes` in effect
-  *before* it is non-empty; an empty active `updateKeys` means the entry fails
-  verification.
-- **Port to VH Log** (made in `spec/` first; VH Log is not yet changed — do it when work
-  on VH Log / `spec-vhlog/` starts, so the two stay equivalent):
-  - "Results of Processing the Log": an entry that fails a check *fails verification*
-    (no "terminate resolution"), processing stops there, and the outcomes are defined
-    (first entry → error; target version before/after the failure; last valid entry +
-    `invalid-entries` warning). Uniform wording: "MUST cause the entry to fail
-    verification" for every entry-level check.
-  - Well-formed but unsupported `method` version → `featureNotSupported` (not
-    `invalidDid`), and no fallback to the last supported entry.
-  - "Forked Logs" Security Considerations subsection (forks prove a signer of both
-    branches, incl. a key-deriving/quantum attacker; resolver must not pick a branch;
-    `logForked` is a DoS not a takeover; register new DIDs with watchers early; recovery
-    = new DID), plus the cross-references from Comparing Copies, Log Freshness and Post
-    Quantum Attacks, and the "no version can be relied on" wording.
-  - Required next-key commitment as now in `spec/` (see Design Decisions). Matches VH
-    Log's agreed plan in removing `updateKeys` entirely, but differs: the first entry's
-    signing keys are bound into the SCID (VH Log planned them self-asserted, with no
-    change to SCID derivation), the parameter is `nextKeyHashes` (VH Log planned
-    `prerotationHashes`), a key can sign at most one entry (MUST, with used-key
-    tracking), and a hash may repeat across entries. did:webvh's v2.0 draft matches
-    `spec/`.
-  - Already ported to VH-Log's working tree (uncommitted): optional retained
-    `versionId` (MAY + MUST compare), `retained-version-not-found` warning-only, and the
-    Surveillance paragraph.
+- **Before finalizing did:webvh v2.0 and did:vh v1.0** (deferred while those specs are
+  changing a lot; already made in VH Log, December 2026). Apply to both specs:
+  - Processing the DID Log: move "verify the SCID" for the first entry from step 5 to step
+    3, ahead of the `versionId` and `versionTime` checks. The first entry's hash is
+    calculated from the SCID, and the proof check in step 2 relies on the keys bound into
+    it. Editorial only, no change in requirements. Update any references to the step
+    numbers, such as "entry hash verification (step 3)", which becomes step 4.
+  - Comparing Copies of a DID Log (did:vh `spec/`; did:webvh has no such section yet, so
+    apply it when the section is added): a copy is now trusted only if its common entries
+    (the first `k`, `k` the length of the shorter) are byte-identical to the fully verified
+    reference copy; otherwise it is verified in full, and is the same log if its common
+    `versionId` values all match, or a fork if not. The old check of a single `versionId`
+    let a copy with arbitrary earlier lines count as `current`/`behind` (and towards
+    `minCopies`), and let a longer copy's unverified lines become the reference copy (and
+    be returned by `includeDidLog`). Also replace the "These checks rely on two
+    properties" paragraph. Take the text from VH Log, "Comparing Copies of a Log".
+  - JSON Lines (did:webvh issue #312, and the same gap in did:vh): the specs rely on
+    jsonlines.org and give only a one-line summary ("remove whitespace, append `\n`"), with
+    nothing on how a resolver reads the file. Keep JSON Lines as the format and reference
+    jsonlines.org informatively, but state the processing inline because JSON Lines has no
+    formal standard: UTF-8 without a BOM; one JSON object per line, no whitespace between
+    tokens; every line ends with LF; read by splitting at LF (a final line without LF is
+    read, CR before LF is allowed); line `k` is entry `k`; a line that is not a JSON object
+    (blank, BOM, invalid UTF-8, duplicate member names) fails verification; SHOULD write
+    each entry in JCS form so copies are byte-identical; note that RFC 7464 is a different
+    format. Take the text from VH Log, "Log File Format" (under "The VH Log File"). Also
+    covers did:vh's `didLog` string.
 
 ## Authoring Guidelines
 
@@ -235,5 +219,5 @@ the review of `spec/` (November 2026).
 - Entry-level checks say "MUST cause the entry to fail verification" (not "reject" or
   "terminate resolution"); the outcome is defined once, in "Results of Processing the
   Log".
-- In `spec-vhlog/`, cross-reference VH Log where behaviour is inherited and keep only
-  DID-specific content. In `spec/`, keep the text self-contained.
+- Keep `spec/` self-contained: state shared rules inline rather than referring to
+  did:webvh or VH Log.

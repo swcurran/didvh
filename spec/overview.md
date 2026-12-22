@@ -54,9 +54,8 @@ The following is a `tl;dr` summary of how `did:vh` works:
     2. `versionTime` -- as asserted by the [[ref: DID Controller]].
     3. `parameters` -- a set of [[ref: parameters]] that impact the processing
        of the current and future [[ref: log entries]], such as the version of
-       the `did:vh` specification being used, the [[ref: SCID]], the keys
-       that sign the first entry, and the hashes of the keys that can sign
-       later entries.
+       the `did:vh` specification being used, the [[ref: SCID]], and the
+       hashes of the keys that can sign later entries.
     4. `state` -- the new version of the [[ref: DIDDoc]].
     5. `proof` -- one or more [[ref: Data Integrity]] proofs across the
        entry, each signed by a key the [[ref: DID Controller]] has

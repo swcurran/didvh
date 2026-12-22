@@ -156,7 +156,13 @@ Each entry is a JSON object consisting of the following properties.
    DID.
 5. The JSON array `proof` contains one or more [[ref: Data Integrity]] proofs
    created for the entry, each signed by a key authorized to sign the entry,
-   as defined in [Authorized Keys](#authorized-keys).
+   as defined in [Authorized Keys](#authorized-keys). The value of `proof`
+   **MUST** be an array, even when the entry has only one proof.
+   [Data Integrity](https://www.w3.org/TR/vc-data-integrity/#proofs) permits
+   either a single proof object or a set of proofs; requiring the array form
+   means every entry is processed the same way. A proof created by a
+   [[ref: Data Integrity]] library that returns a single object is placed in
+   an array of one.
 
 After creation, each entry has (per the [[ref: JSON Lines]] specification) all
 extra whitespace removed, a `\n` character appended, and the result added to
@@ -2360,10 +2366,12 @@ possible future authorization key.
 5. The generated key pair **SHOULD** be safely stored so that it can be used
    to sign a later [[ref: log entry]].
 
-A [[ref: DID Controller]] **MAY** include extra entries (for keys or just
-random strings) in a `nextKeyHashes` array. A `nextKeyHashes` array **MUST
-NOT** include the hash of a [[ref: used key]], including a key that signs the
-entry in which the array is set.
+A [[ref: DID Controller]] **MAY** include extra entries (hashes of other keys,
+or of random values) in a `nextKeyHashes` array. Each extra entry **MUST**
+still be a hash in the form defined in step 3, using a permitted hash
+algorithm. A `nextKeyHashes` array **MUST NOT** include the hash of a
+[[ref: used key]], including a key that signs the entry in which the array is
+set.
 
 Once a new `nextKeyHashes` that does not include a key's hash is in effect,
 the key can never sign again. Its private key **SHOULD** then be **securely
@@ -2490,6 +2498,13 @@ where:
     proofs are verified, as defined in [Proof Verification
     Methods](#proof-verification-methods), and a proof signed by a key of a
     type not permitted is not counted.
+  - A [[ref: Resolver]] cannot tell whether a well-formed `id` is the hash of
+    the key the witness actually signs with. If it is not, the witness's
+    proofs are never counted, and if the list then cannot reach its
+    `threshold`, no further entry can be published. Before listing a witness,
+    a [[ref: DID Controller]] **SHOULD** confirm that its `id` is the hash of
+    the witness's signing key, for example by obtaining a proof from the
+    witness and checking that the proof's key hashes to the `id`.
 
 A [[ref: witness]] proof is attributed to the entry in the active `witnesses`
 array that its signing key matches: the entry whose `id` is equal to the hash
