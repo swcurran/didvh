@@ -155,7 +155,8 @@ Each entry is a JSON object consisting of the following properties.
 4. The JSON object `state` contains the [[ref: DIDDoc]] for this version of the
    DID. `state` is required in the first [[ref: log entry]] and optional in
    later entries. When a later entry does not include `state`, the currently active [[ref: DIDDoc]] remains in effect for this version
-   of the DID. An entry that does not change the [[ref: DIDDoc]] can leave out
+   of the DID. The *currently active [[ref: DIDDoc]]* is the `state` of the
+   most recent entry that includes one. An entry that does not change the [[ref: DIDDoc]] can leave out
    `state`, while still changing [[ref: parameters]]. When `state` is left
    out, the property **MUST** be absent; a `state` of `{}` or `null` is not a
    valid [[ref: DIDDoc]] and **MUST** cause the entry to fail verification.
@@ -210,7 +211,7 @@ non-exhaustive; the normative verification criteria are defined in the
 4. **`state.id` is not the DID.** The first entry has `parameters.scid:
    "Qm111..."`, and an entry has `state.id:
    "did:vh:Qm222..."`, `"did:vh:Qm111...?src=https://example.com"` or
-   `"did:webvh:Qm111...:example.com"`. Every entry's `state.id` has to be
+   `"did:webvh:Qm111...:example.com"`. Every `state.id` present has to be
    exactly `did:vh:Qm111...`.
 
 5. **`portable` parameter present.** An entry includes `"portable": true`.
@@ -871,8 +872,8 @@ For each entry:
    top-level `id`, such as `{}` or `null`, fails verification. The top-level
    `id` of `state` **MUST** be exactly
    `did:vh:` followed by the `scid` [[ref: parameter]] of the first entry.
-   This check **MUST** apply to **every** entry's `state.id`, not just the
-   first, and to every entry of any further copy retrieved with
+   This check **MUST** apply to **every** `state.id` present in the
+   [[ref: DID Log]], not just the first, and to every entry of any further copy retrieved with
    `checkWatchers` or `extraWatchers`. An entry with a mismatch fails
    verification.
 7. Verify the keys that signed the entry. The first entry **MUST** include a
