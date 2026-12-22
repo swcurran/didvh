@@ -279,9 +279,17 @@ Residual risks include:
     that the DID appears to be maintained. Committing to next keys does not
     prevent this, as any key in the active `nextKeyHashes` can sign such
     entries.
+  - In the same way, a [[ref: DID Controller]] that has missed a deadline can
+    distribute an entry with an earlier `versionTime`, before the deadline
+    and after the previous entry's. A [[ref: Resolver]] that found the miss
+    from its own clock then sees the DID as active again, which is why such a
+    miss is not permanent. A heartbeat shows that the holder of an authorized
+    key signed entries with the given times, not when they were distributed.
   - A heartbeat that is too short for the [[ref: DID Controller]]'s
     distribution process, including collecting [[ref: witness]] proofs, can
-    deactivate a DID by accident. The deactivation is permanent.
+    deactivate a DID by accident. The deactivation is permanent once a late
+    entry is distributed. The `heartbeat` can be made shorter later, but not
+    longer, so a period with room to spare is safer.
   - Resolvers that ignore the [[ref: heartbeat deadline]] when caching can return a
     DID that has since been deactivated.
   - Parties that hold only an old copy of the [[ref: DID Log]], such as

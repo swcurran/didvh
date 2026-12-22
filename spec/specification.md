@@ -802,14 +802,6 @@ As noted in the [DID Log File](#the-did-log-file) section, [[ref: log entries]] 
 4. `state` -- the version's [[ref: DIDDoc]].
 5. `proof` -- a [[ref: Data Integrity]] proof for the [[ref: log entry]].
 
-If a `heartbeat` [[ref: parameter]] is active for the previous entry, then
-before processing each entry, the [[ref: Resolver]] **MUST** check the
-entry's `versionTime` against the heartbeat deadline of the previous entry,
-as defined in [Heartbeat](#heartbeat). If the heartbeat was missed, the
-[[ref: Resolver]] **MUST** stop processing the [[ref: DID Log]] at the
-previous entry. The entry and all later entries are not processed, and the
-DID is deactivated as defined in [Heartbeat](#heartbeat).
-
 For each entry:
 
 1. Update the currently active [[ref: parameters]] with the
@@ -900,6 +892,17 @@ For each entry:
     the [[ref: DID Log entries]] require witnessing, the [[ref: Resolver]]
     **MUST** also verify the [[ref: witness]] proofs, as defined in the [DID
     Witnesses](#did-witnesses) section of this specification.
+11. If a `heartbeat` [[ref: parameter]] is active for the previous entry, the
+    [[ref: Resolver]] **MUST** also check the entry's `versionTime` against
+    the [[ref: heartbeat deadline]] of the previous entry, as defined in
+    [Heartbeat](#heartbeat). The heartbeat was missed only if the late entry
+    passes every other check above, including the checks on its proofs and
+    that its `versionTime` is not in the future. The [[ref: Resolver]]
+    **MUST** then stop processing the [[ref: DID Log]] at the previous entry:
+    the entry and all later entries are ignored, and the DID is deactivated
+    as defined in [Heartbeat](#heartbeat). A late entry that fails any other
+    check is handled as any other invalid entry, and does not cause a missed
+    heartbeat.
 
 ###### Results of Processing the Log
 
@@ -1023,7 +1026,10 @@ verify every copy in full. Instead, it **MUST**:
      version number. If they match, the copy extends the reference copy.
      Verify only the copy's additional entries, starting from the state
      reached at the reference copy's last entry. If they pass verification,
-     the copy becomes the reference copy. If they fail, discard the copy.
+     the copy becomes the reference copy. If they fail, discard the copy. A
+     late entry that is otherwise valid passes: the heartbeat was missed, and
+     the DID is deactivated as defined in [Heartbeat](#heartbeat). A late
+     entry that fails any other check fails verification.
    - **If the `versionId` values do not match:** the copy diverges from the
      reference copy. Verify it in full. If it fails verification, discard it.
      If it passes verification, the log has been forked, and the
@@ -1132,6 +1138,7 @@ As defined in [[spec:DID-RESOLUTION]], a `did:vh` [[ref: Resolver]]
   "deactivated": false,
   "ttl": 3600,
   "heartbeat": "P30D",
+  "heartbeatDeadline": "2025-02-22T04:12:36Z",
   "witness": { ... },
   "watchers": [ ... ]
 }
@@ -1159,6 +1166,12 @@ where the items in the metadata are:
 - `heartbeat` — The DID's `heartbeat` [[ref: parameter]] value, an
   [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A) string, if one is set. It is omitted when the DID
   has no heartbeat. See [Heartbeat](#heartbeat).
+- `heartbeatDeadline` — The [[ref: heartbeat deadline]] of the last valid
+  [[ref: DID log entry]], as an [[spec:ISO8601]] timestamp, if the DID has a
+  heartbeat. If the heartbeat was missed, it is the time the DID was
+  deactivated. A client that caches the result can use it as the time after
+  which the result is no longer current, without computing the deadline
+  itself. It is omitted when the DID has no heartbeat.
 - `witness` — The active `witness` [[ref: parameter]] object, as defined in
   [The `witness` Parameter](#the-witness-parameter), if [[ref: witnesses]]
   are active, with its `threshold` as a positive integer.
@@ -1992,11 +2005,13 @@ values.
     Fractions, such as `PT0.5S`, are not allowed.
   - **MAY** be set in any [[ref: log entry]]. It takes effect from the
     `versionTime` of the entry that sets it.
-  - Once set, it cannot be changed or removed. If not set in later
+  - Once set, it cannot be removed or made longer. If not set in later
     [[ref: log entries]], its value is retained. A later
-    [[ref: log entry]] **MAY** include the same value, and a
-    [[ref: log entry]] that includes a different value **MUST** fail
-    verification.
+    [[ref: log entry]] **MAY** set a value whose deadline, computed from
+    that entry's `versionTime`, is no later than the deadline computed from
+    the same `versionTime` with the active value. A [[ref: log entry]] that
+    sets a value with a later deadline **MUST** fail verification. The new
+    value applies from the entry that sets it.
 
 `did:vh` does not use the `did:webvh` `portable` [[ref: parameter]]. An entry
 that includes it **MUST** fail verification.
@@ -2011,7 +2026,8 @@ how long a DID stays usable after its [[ref: DID Controller]] stops
 maintaining it, for example after losing its keys or after the organization
 that controls it closes. It also limits how long an old copy of the
 [[ref: DID Log]] can be passed off as the current one. Using a heartbeat is
-optional. Once set, it cannot be changed or turned off.
+optional. Once set, it cannot be turned off or made longer, but it can be
+made shorter.
 
 A [[ref: DID Controller]] that sets a `heartbeat` **MUST** distribute a valid
 new [[ref: log entry]] with a `versionTime` before each heartbeat deadline. An entry that changes
@@ -2034,8 +2050,8 @@ entry with a `versionTime` of `2025-01-31T09:00:00Z` and a `heartbeat` of
 
 **Missed heartbeat.** A heartbeat is missed when either:
 
-1. the `versionTime` of a [[ref: log entry]] is at or after the heartbeat
-   deadline of the previous entry, or
+1. the `versionTime` of an otherwise valid [[ref: log entry]] is at or after
+   the heartbeat deadline of the previous entry, or
 2. the [[ref: Resolver]]'s current time is later than the heartbeat deadline
    of the last valid [[ref: log entry]] of the [[ref: DID Log]] it resolves
    from (the reference copy, if copies were compared) plus the tolerance.
@@ -2045,7 +2061,9 @@ allowance is made for clock differences: an entry whose `versionTime` is
 at the deadline, or later, misses the heartbeat. In the second case,
 a time from the [[ref: DID Controller]] is compared with the [[ref: Resolver]]'s own
 clock, so a tolerance allows for small differences between the two clocks.
-It is the tolerance used to check that a `versionTime` is not in the
+An entry that fails any other check is an invalid entry, not a missed
+heartbeat, as defined in [Resolution Algorithm](#resolution-algorithm). The
+tolerance is the one used to check that a `versionTime` is not in the
 future, as defined in [Resolution
 Algorithm](#resolution-algorithm): it is implementation-defined and **SHOULD** be
 no more than 5 minutes.
@@ -2057,8 +2075,11 @@ missed heartbeat as follows:
 
 - Processing of the [[ref: DID Log]] **MUST** stop after the last on-time
   entry. Later [[ref: log entries]] are not processed, and their
-  [[ref: DIDDoc]]s **MUST NOT** be returned. They do not fail verification,
-  and no `invalid-entries` warning is given for them.
+  [[ref: DIDDoc]]s **MUST NOT** be returned. If the late entry is otherwise
+  valid, it and the entries after it do not fail verification, and no
+  `invalid-entries` warning is given for them. An unsigned or future-dated
+  late entry fails verification and gives the warning, as for any invalid
+  entry.
 - A request for the current [[ref: DIDDoc]], for a `versionTime` at or after
   the deadline, or for the `versionId` or `versionNumber` of an entry after
   the last on-time entry, **MUST NOT** return a [[ref: DIDDoc]], because
@@ -2071,9 +2092,15 @@ missed heartbeat as follows:
   Document Metadata, as for any deactivated DID (see [Deactivate
   (Revoke)](#deactivate-revoke)).
 
-The deactivation is permanent. Because it is determined from the
-`versionTime` values in the [[ref: DID Log]], distributing more
-[[ref: log entries]] after a missed heartbeat cannot reactivate the DID.
+A miss found from a late entry (the first case) is permanent. It is
+determined from the signed `versionTime` values in the [[ref: DID Log]], so
+distributing more [[ref: log entries]] cannot reactivate the DID.
+
+A miss found from the [[ref: Resolver]]'s clock (the second case) depends on
+the copy of the [[ref: DID Log]] the [[ref: Resolver]] resolves from, and on
+when it does so. A [[ref: Resolver]] **MUST** evaluate such a miss again each
+time it resolves the DID, and **MUST NOT** record it as permanent, as
+described in Out-of-date copies below.
 
 **Out-of-date copies.** A `did:vh` [[ref: Resolver]] checks the heartbeat
 against the copy of the [[ref: DID Log]] it resolves from. If that copy is
@@ -2090,7 +2117,9 @@ heartbeat period.
 
 **Caching.** A [[ref: Resolver]] **MUST NOT** serve a cached resolution
 result for a DID with a `heartbeat` after the heartbeat deadline of the last
-[[ref: log entry]] in that result, plus the tolerance, whatever the `ttl`.
+[[ref: log entry]] in that result, whatever the `ttl`. The tolerance does
+not apply: expiring a cached result early only costs processing the
+[[ref: DID Log]] again, and that resolution applies the tolerance.
 After that time, the [[ref: Resolver]] **MUST** process a [[ref: DID Log]]
 again. If no copy it has, or is given, contains a valid new entry with a
 `versionTime` before that deadline, the DID is deactivated.
