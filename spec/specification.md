@@ -194,11 +194,10 @@ refused by another because of the size of its files:
 
 ::: note
 **Keeping a DID Log small.** An entry with an [[ref: ML-DSA]] proof is typically
-4 to 7 KB, plus the size of the [[ref: DIDDoc]] when the entry includes one, so a
+5 to 8 KB, plus the size of the [[ref: DIDDoc]] when the entry includes one, so a
 [[ref: DID Log]] has room for some thousands of entries. A
 [[ref: DID Controller]] can keep its [[ref: DID Log]] well within the limits by
-leaving out `state` when the [[ref: DIDDoc]] has not changed, and by identifying a
-revealed key by its `verificationHash`. The witness proofs file stays small if
+leaving out `state` when the [[ref: DIDDoc]] has not changed. The witness proofs file stays small if
 older proofs are removed, as described in [The Witness Proofs
 File](#the-witness-proofs-file).
 :::
