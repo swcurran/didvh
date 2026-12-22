@@ -199,7 +199,11 @@ refused by another because of the size of its files:
 [[ref: DID Controller]] can keep its [[ref: DID Log]] well within the limits by
 leaving out `state` when the [[ref: DIDDoc]] has not changed. The witness proofs file stays small if
 older proofs are removed, as described in [The Witness Proofs
-File](#the-witness-proofs-file).
+File](#the-witness-proofs-file). An ML-DSA witness proof is about 5 to 7 KB,
+so 1 MiB holds roughly 145 to 200 of them. The last proof of each former
+[[ref: witness]] has to be kept, because it covers the entries from when that
+witness was active, so a DID that replaces its witnesses often can approach the
+limit even when older proofs are removed.
 :::
 
 A more comprehensive description of how to create and update a
@@ -3029,8 +3033,8 @@ that retrieves the files itself before passing them directly.
    those intermediaries do not serve stale or altered resources.
 5. The [[ref: DID Log]] and the witness proofs file **SHOULD** be served with
    HTTP compression ([[spec:rfc9110]] `Content-Encoding`, such as `gzip`) to
-   clients that accept it. Compression roughly halves the size of a
-   [[ref: DID Log]] with post-quantum proofs.
+   clients that accept it. Compression reduces the size of a
+   [[ref: DID Log]] with post-quantum proofs by roughly a quarter to a half.
 
 #### Retrieving DID Log Resources
 
