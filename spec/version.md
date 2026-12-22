@@ -40,10 +40,7 @@ specification.
     verification method, exactly as the [[ref: did:key]] specification
     defines it for the key type, such as `did:key:<multikey>#vm` for
     ML-DSA keys, rather than repeating a large post-quantum key in the
-    fragment. A proof on a log entry after the first can instead identify
-    a key revealed in an earlier entry's proof by its hash, in a
-    `verificationHash`, which [[ref: Resolvers]] replace with the
-    `verificationMethod` before verifying the proof. Each witness `id` is the hash of the witness's public key, calculated as for
+    fragment. Each witness `id` is the hash of the witness's public key, calculated as for
     `nextKeyHashes`, not a `did:key` DID as in `did:webvh` v1.0
     [[spec:didwebvh-v1.0]]. See [Proof
     Verification Methods](#proof-verification-methods) and [The `witness`

@@ -4,8 +4,8 @@
 
 ~ Applies [[spec:draft-msporny-base58-03]] to convert data to a `base58`
 encoding. `did:vh` uses it, without a [[ref: multibase]] prefix, to encode
-[[ref: SCIDs]], [[ref: entry hashes]], and the key hashes in `nextKeyHashes`,
-witness `id` values and `verificationHash` values. A SHA-256
+[[ref: SCIDs]], [[ref: entry hashes]], and the key hashes in `nextKeyHashes`
+and witness `id` values. A SHA-256
 [[ref: multihash]] therefore encodes to a string beginning `Qm`, not `zQm`.
 
 [[def: Data Integrity]]
@@ -151,14 +151,6 @@ the keys that can sign later entries.
 specification: given a `did:vh` DID and a [[ref: DID Log]] passed in its
 resolution options, it verifies the log and returns the current or a
 historical [[ref: DIDDoc]].
-
-[[def: revealed key, revealed keys]]
-
-~ A key identified by the `verificationMethod` of a proof on a
-[[ref: log entry]] that is earlier in the [[ref: DID Log]]. A later proof
-signed by a revealed key can identify it by its hash, in a
-`verificationHash`, instead of repeating the key. See [Proof Verification
-Methods](#proof-verification-methods).
 
 [[def: self-certifying identifier, self-certifying identifiers, SCID, SCIDs]]
 
